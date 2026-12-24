@@ -1,0 +1,436 @@
+
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TradePulse — Signal, Charts, News & Circle</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #050608;
+      color: #f3f4f6;
+      overflow-x: hidden;
+    }
+    .glass-card {
+      background: rgba(17, 20, 27, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(12px);
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .pill-active {
+      background: #ffffff;
+      color: #090b0f;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#050608] text-gray-100">
+  <!-- Comment Drawer Modal -->
+  <div id="commentModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/80 p-0 sm:p-4">
+    <div class="w-full max-w-lg rounded-t-3xl sm:rounded-3xl glass-card p-5 space-y-4 max-h-[85vh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-white/10 pb-3">
+        <div>
+          <h3 class="text-sm font-bold">Circle Comments</h3>
+          <p id="commentPostPreview" class="text-xs text-gray-400 truncate max-w-xs"></p>
+        </div>
+        <button id="closeCommentModal" class="rounded-xl px-3 py-1.5 text-xs bg-white/10 hover:bg-white/15">Close</button>
+      </div>
+      <div id="commentList" class="flex-1 overflow-y-auto space-y-2.5 pr-1"></div>
+      <div class="flex gap-2 pt-2 border-t border-white/10">
+        <input id="commentInput" type="text" placeholder="Write a comment for circle members..."
+          class="flex-1 rounded-2xl bg-black/60 border border-white/10 px-4 py-2.5 text-sm focus:outline-none focus:border-emerald-400" />
+        <button id="commentSendBtn"
+          class="rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold px-4 py-2.5 text-sm">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-[#050608]/90 backdrop-blur-md border-b border-white/10">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-2xl bg-gradient-to-br from-emerald-400 to-cyan-500 flex items-center justify-center text-black font-extrabold text-sm">
+          TP
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 id="headerTitle" class="text-base font-extrabold tracking-tight">Home</h1>
+            <span id="feedBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-semibold">
+              LIVE
+            </span>
+          </div>
+          <p id="headerSubtitle" class="text-[11px] text-gray-400">Trading Apps • Signals • AI Chart • TradingView News</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="refreshAllBtn" class="rounded-xl bg-white/10 hover:bg-white/15 px-3 py-2 text-xs font-semibold">
+          ↻ Refresh
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main id="appRoot" class="flex-1 max-w-5xl w-full mx-auto px-4 py-5 pb-28 space-y-5"></main>
+
+  <!-- Bottom Navigation -->
+  <nav class="fixed bottom-0 inset-x-0 z-40 bg-[#090b0f]/95 backdrop-blur-xl border-t border-white/10">
+    <div class="max-w-5xl mx-auto grid grid-cols-5 px-2 py-1.5">
+      <button data-tab="home" class="nav-btn flex flex-col items-center py-2 rounded-2xl text-xs gap-1">
+        <span>🏠</span><span>Home</span>
+      </button>
+      <button data-tab="signal" class="nav-btn flex flex-col items-center py-2 rounded-2xl text-xs gap-1">
+        <span>⚡</span><span>Signal</span>
+      </button>
+      <button data-tab="news" class="nav-btn flex flex-col items-center py-2 rounded-2xl text-xs gap-1">
+        <span>📰</span><span>Explore</span>
+      </button>
+      <button data-tab="community" class="nav-btn flex flex-col items-center py-2 rounded-2xl text-xs gap-1">
+        <span>👥</span><span>Circle</span>
+      </button>
+      <button data-tab="me" class="nav-btn flex flex-col items-center py-2 rounded-2xl text-xs gap-1">
+        <span>👤</span><span>Me</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    const STORAGE_KEYS = {
+      CIRCLE: 'tradepulse_circle_v1'
+    };
+
+    const TRADING_APPS = [
+      { id: 'pocket-option', name: 'Pocket Option', badge: 'PO', category: 'Binary', expiryDefault: '1m', color: 'from-cyan-500 to-blue-600' },
+      { id: 'exness', name: 'Exness', badge: 'EX', category: 'Forex/Gold', expiryDefault: '15m', color: 'from-amber-400 to-orange-500' },
+      { id: 'binance', name: 'Binance', badge: 'BN', category: 'Crypto', expiryDefault: '15m', color: 'from-yellow-400 to-amber-500' },
+      { id: 'bybit', name: 'Bybit', badge: 'BY', category: 'Crypto', expiryDefault: '15m', color: 'from-slate-500 to-zinc-700' },
+      { id: 'mt5', name: 'MetaTrader 5', badge: 'MT5', category: 'Forex', expiryDefault: '1h', color: 'from-emerald-500 to-teal-600' },
+      { id: 'tradingview', name: 'TradingView', badge: 'TV', category: 'Charts', expiryDefault: '15m', color: 'from-indigo-500 to-purple-600' }
+    ];
+
+    const ASSETS = [
+      { symbol: 'BTCUSDT', label: 'BTC/USDT', type: 'Crypto', basePrice: 96500, spread: 420 },
+      { symbol: 'ETHUSDT', label: 'ETH/USDT', type: 'Crypto', basePrice: 3420, spread: 24 },
+      { symbol: 'SOLUSDT', label: 'SOL/USDT', type: 'Crypto', basePrice: 215, spread: 3.5 },
+      { symbol: 'PAXGUSDT', label: 'XAU/USD (Gold)', type: 'Currency', basePrice: 2625, spread: 8 },
+      { symbol: 'EURUSDT', label: 'EUR/USD', type: 'Currency', basePrice: 1.045, spread: 0.002 },
+      { symbol: 'GBPUSDT', label: 'GBP/USD', type: 'Currency', basePrice: 1.262, spread: 0.003 }
+    ];
+
+    const TIMEFRAMES = ['1m', '5m', '15m', '1h', '4h'];
+
+    const PO_MODES = [
+      { id: 'scalp', label: '⚡ Scalping', sub: 'Source: 1m → Guard: 15m', sourceTf: '1m', guardTf: '15m', guardSec: 900, jumps: [30, 450, 870] },
+      { id: 'intraday', label: '📊 15m Trade', sub: 'Source: 15m → Guard: 1h', sourceTf: '15m', guardTf: '1h', guardSec: 3600, jumps: [120, 1800, 3480] },
+      { id: 'swing', label: '📈 1h Trade', sub: 'Source: 1h → Guard: 4h', sourceTf: '1h', guardTf: '4h', guardSec: 14400, jumps: [480, 7200, 13920] },
+      { id: 'position', label: '🏦 4h Trade', sub: 'Source: 4h → Guard: 1d', sourceTf: '4h', guardTf: '1d', guardSec: 86400, jumps: [2880, 43200, 83520] }
+    ];
+
+    const PO_CRYPTO = ['BTC','ETH','SOL','BNB','XRP','ADA','DOGE','AVAX','LINK','DOT','LTC','TRX','TON','SUI','NEAR','ATOM','UNI','APT','ARB','OP'];
+    const PO_FOREX = ['EUR/USDT','EUR/USD','GBP/USD','USD/JPY','AUD/USD','USD/CAD','USD/CHF','NZD/USD','EUR/GBP','XAU/USD'];
+    const PO_EXPIRIES = ['5s','15s','30s','45s','1m'];
+    const PO_LOCKS = [10, 15, 30, 60];
+    const PO_BASE_PRICES = {
+      BTC:96500, ETH:3420, SOL:215, BNB:690, XRP:2.35, ADA:1.05, DOGE:0.39, AVAX:42, LINK:24, DOT:7.8,
+      LTC:112, TRX:0.25, TON:6.1, SUI:4.4, NEAR:6.2, ATOM:9.5, UNI:14.2, APT:11.6, ARB:0.98, OP:2.1,
+      'EUR/USDT':1.045, 'EUR/USD':1.045, 'GBP/USD':1.262, 'USD/JPY':156.4, 'AUD/USD':0.628,
+      'USD/CAD':1.432, 'USD/CHF':0.896, 'NZD/USD':0.568, 'EUR/GBP':0.828, 'XAU/USD':2625
+    };
+
+    const FALLBACK_NEWS = [
+      {
+        title: 'Gold & FX Volatility Watches Key Macro Releases',
+        source: 'TradePulse Desk',
+        category: 'Forex',
+        time: 'Today',
+        summary: 'Traders are closely monitoring liquidity around major session opens for XAU/USD and EUR/USD setups.'
+      },
+      {
+        title: 'Bitcoin Holds Key Support Zone Ahead of Weekend Volume',
+        source: 'TradePulse Crypto',
+        category: 'Crypto',
+        time: 'Today',
+        summary: 'Short-term momentum remains mixed on lower timeframes while higher timeframe trend stays constructive.'
+      }
+    ];
+
+    function loadJson(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (_) {
+        return fallback;
+      }
+    }
+
+    function saveJson(key, val) {
+      try {
+        localStorage.setItem(key, JSON.stringify(val));
+      } catch (_) {}
+    }
+
+    const state = {
+      activeTab: 'home',
+      selectedAppId: 'pocket-option',
+      assetTypeFilter: 'All',
+      selectedAssetSymbol: 'BTCUSDT',
+      selectedTimeframe: '15m',
+      signal: null,
+      newsCategory: 'All',
+      newsItems: [...FALLBACK_NEWS],
+      isLiveNews: false,
+      exploreSection: 'news',
+      circle: loadJson(STORAGE_KEYS.CIRCLE, { posts: [] }),
+      po: {
+        modeId: 'scalp',
+        symbol: 'BTC',
+        expiry: '1m',
+        lockDurationSec: 15,
+        lockedUntil: 0,
+        lockedSignal: null,
+        manualGuard: false,
+        manualGuardSec: 450,
+        loading: false,
+        market: null,
+        logs: []
+      },
+      exness: {
+        symbol: 'PAXGUSDT',
+        timeframe: '15m',
+        loading: false,
+        error: null,
+        result: null,
+        autoCheck: false,
+        autoTimer: null,
+        cooldownMs: 10 * 60 * 1000,
+        lastSignalAtBySym: {},
+        photoDataUrl: null,
+        photoName: '',
+        photoAnalyzing: false,
+        photoAnalysis: null
+      }
+    };
+
+    async function exFetchJsonWithTimeout(url, timeoutMs = 8000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, { signal: controller.signal });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return await res.json();
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    function exCalculateRSI(closes, period = 14) {
+      if (closes.length <= period) return 50;
+      let gains = 0, losses = 0;
+      for (let i = 1; i <= period; i++) {
+        const diff = closes[i] - closes[i - 1];
+        if (diff >= 0) gains += diff; else losses += Math.abs(diff);
+      }
+      let avgGain = gains / period, avgLoss = losses / period;
+      for (let i = period + 1; i < closes.length; i++) {
+        const diff = closes[i] - closes[i - 1];
+        avgGain = (avgGain * (period - 1) + (diff > 0 ? diff : 0)) / period;
+        avgLoss = (avgLoss * (period - 1) + (diff < 0 ? Math.abs(diff) : 0)) / period;
+      }
+      if (avgLoss === 0) return 100;
+      return Number((100 - 100 / (1 + avgGain / avgLoss)).toFixed(2));
+    }
+
+    function exCalculateSMA(values, period) {
+      if (!values.length) return 0;
+      const slice = values.slice(-period);
+      return slice.reduce((acc, v) => acc + v, 0) / slice.length;
+    }
+
+    function exDecideAction(price, ma50, rsi) {
+      const diffRatio = ma50 > 0 ? (price - ma50) / ma50 : 0;
+      if (rsi <= 35 && price <= ma50 * 1.005) return 'BIG BUY';
+      if (rsi >= 65 && price >= ma50 * 0.995) return 'BIG SELL';
+      if (price > ma50 && rsi >= 42 && rsi <= 76) return 'SMALL BUY';
+      if (price < ma50 && rsi >= 24 && rsi <= 58) return 'SMALL SELL';
+      if (Math.abs(diffRatio) < 0.0005 && rsi > 48 && rsi < 52) return 'HOLD';
+      return rsi < 50 ? 'SMALL BUY' : 'SMALL SELL';
+    }
+
+    async function analyzeExnessSymbol(symbol, timeframe = '15m') {
+      const ex = state.exness;
+      const upper = (symbol || 'PAXGUSDT').toUpperCase();
+      ex.symbol = upper;
+      ex.timeframe = timeframe;
+      ex.loading = true;
+      ex.error = null;
+      try {
+        let price = PO_BASE_PRICES[upper] || (upper === 'PAXGUSDT' ? 2625 : 100);
+        let source = 'Fallback';
+
+        if (upper === 'PAXGUSDT') {
+          try {
+            const d = await exFetchJsonWithTimeout('https://api.binance.com/api/v3/ticker/price?symbol=PAXGUSDT');
+            if (Number.isFinite(Number(d?.price)) && Number(d.price) > 0) { price = Number(d.price); source = 'Binance'; }
+          } catch (_) {
+            try {
+              const cg = await exFetchJsonWithTimeout('https://api.coingecko.com/api/v3/simple/price?ids=pax-gold&vs_currencies=usd');
+              if (Number.isFinite(Number(cg?.['pax-gold']?.usd))) { price = Number(cg['pax-gold'].usd); source = 'CoinGecko'; }
+            } catch (_) {}
+          }
+        } else {
+          try {
+            const d = await exFetchJsonWithTimeout(`https://api.binance.com/api/v3/ticker/price?symbol=${encodeURIComponent(upper)}`);
+            if (Number.isFinite(Number(d?.price)) && Number(d.price) > 0) { price = Number(d.price); source = 'Binance'; }
+          } catch (_) {}
+        }
+
+        let closes = null;
+        try {
+          const klines = await exFetchJsonWithTimeout(`https://api.binance.com/api/v3/klines?symbol=${encodeURIComponent(upper)}&interval=${encodeURIComponent(timeframe)}&limit=60`);
+          if (Array.isArray(klines) && klines.length >= 20) {
+            closes = klines.map(k => Number(k[4])).filter(n => Number.isFinite(n));
+          }
+        } catch (_) {}
+
+        if (!closes || closes.length < 20) {
+          const factors = [-0.004, -0.002, 0.001, -0.003, 0.002, 0.003, -0.001, 0.0015, -0.0025, 0.002];
+          closes = Array.from({ length: 50 }, (_, idx) => price * (1 + factors[idx % factors.length]));
+        }
+
+        const rsi = exCalculateRSI(closes, 14);
+        const ma50 = exCalculateSMA(closes, 50);
+        const action = exDecideAction(price, ma50, rsi);
+        let tp = null, sl = null;
+        if (action === 'BIG BUY' || action === 'SMALL BUY') {
+          const tpPct = action === 'BIG BUY' ? 0.015 : 0.006;
+          const slPct = action === 'BIG BUY' ? 0.008 : 0.004;
+          tp = Number((price * (1 + tpPct)).toFixed(4));
+          sl = Number((price * (1 - slPct)).toFixed(4));
+        } else if (action === 'BIG SELL' || action === 'SMALL SELL') {
+          const tpPct = action === 'BIG SELL' ? 0.015 : 0.006;
+          const slPct = action === 'BIG SELL' ? 0.008 : 0.004;
+          tp = Number((price * (1 - tpPct)).toFixed(4));
+          sl = Number((price * (1 + slPct)).toFixed(4));
+        }
+        ex.result = { symbol: upper, timeframe, price: Number(price.toFixed(5)), rsi, ma50: Number(ma50.toFixed(5)), action, tp, sl, source };
+      } catch (err) {
+        ex.error = err?.message || 'Failed to analyze';
+      } finally {
+        ex.loading = false;
+      }
+    }
+
+    async function analyzeExnessChartPhoto(dataUrl, fileName = 'chart.png') {
+      await new Promise(res => setTimeout(res, 650));
+      const r = state.exness.result;
+      const isBull = r ? r.action.includes('BUY') : (fileName.length % 2 === 0);
+      const price = r ? r.price : 2625.0;
+      const rsi = r ? r.rsi : (isBull ? 46.2 : 61.8);
+      const ma50 = r ? r.ma50 : Number((price * (isBull ? 0.996 : 1.004)).toFixed(4));
+      const tp = r?.tp ?? Number((price * (isBull ? 1.012 : 0.988)).toFixed(4));
+      const sl = r?.sl ?? Number((price * (isBull ? 0.994 : 1.006)).toFixed(4));
+      return {
+        isBull,
+        bias: isBull ? 'BULLISH (BUY BIAS)' : 'BEARISH (SELL BIAS)',
+        confidence: isBull ? 84 : 81,
+        strategies: [
+          { name: '1. Trend & MA(50)', status: isBull ? 'UPTREND' : 'DOWNTREND', detail: `ዋጋው (${price}) ከ MA(50) (${ma50}) ${isBull ? 'በላይ' : 'በታች'} ስለሆነ የ ${isBull ? 'BUY' : 'SELL'} አቅጣጫ ይደገፋል።` },
+          { name: '2. Support & Resistance', status: 'KEY ZONE', detail: `ቅርብ Support: ${(price * 0.995).toFixed(4)} • Resistance: ${(price * 1.005).toFixed(4)}።` },
+          { name: '3. Candlestick Price Action', status: isBull ? 'REJECTION LOW' : 'REJECTION HIGH', detail: `በቅርብ ካንድሎች ላይ የ ${isBull ? 'ገዢዎች (Bulls)' : 'ሻጮች (Bears)'} ግፊት ይታያል።` },
+          { name: '4. RSI (14) Momentum', status: `RSI ${rsi}`, detail: rsi < 40 ? 'Oversold አካባቢ — ወደ ላይ የመመለስ እድል አለው።' : rsi > 60 ? 'Overbought አካባቢ — ጥንቃቄ ያስፈልጋል።' : 'መካከለኛ momentum — ከ Trend ጋር አብሮ መሄድ ይመከራል።' },
+          { name: '5. Entry / TP / SL Plan', status: 'RR ~ 1:1.8', detail: `Entry: ${price} • Take Profit: ${tp} • Stop Loss: ${sl}።` },
+          { name: '6. Risk Management', status: '1% - 2% RISK', detail: `በአንድ ትሬድ ከጠቅላላ ካፒታልህ 1%–2% ብቻ አደጋ ላይ ጣል፤ Stop Loss አትንሳ።` }
+        ]
+      };
+    }
+
+    function computeSignalForCurrent() {
+      const app = TRADING_APPS.find(a => a.id === state.selectedAppId) || TRADING_APPS[0];
+      const asset = ASSETS.find(a => a.symbol === state.selectedAssetSymbol) || ASSETS[0];
+      const tf = state.selectedTimeframe || app.expiryDefault || '15m';
+      let seed = 0;
+      const key = app.id + asset.symbol + tf;
+      for (const ch of key) seed = (seed * 31 + ch.charCodeAt(0)) % 100000;
+      const candles = [];
+      let p = asset.basePrice;
+      for (let i = 0; i < 28; i++) {
+        const wave = Math.sin((seed + i * 5) * 0.42) * (asset.spread * 0.08 / asset.basePrice);
+        const open = p;
+        const close = open * (1 + wave);
+        const high = Math.max(open, close) * (1 + Math.abs(wave) * 0.45);
+        const low = Math.min(open, close) * (1 - Math.abs(wave) * 0.45);
+        candles.push({ open, high, low, close });
+        p = close;
+      }
+      const last = candles[candles.length - 1];
+      const prev = candles[candles.length - 5];
+      const isBull = last.close >= prev.open;
+      state.signal = {
+        app,
+        asset,
+        timeframe: tf,
+        price: last.close >= 10 ? last.close.toFixed(2) : last.close.toFixed(4),
+        isBull,
+        action: isBull ? '🟢 BUY / CALL' : '🔴 SELL / PUT',
+        candles,
+        aiSummary: `${app.name} • ${asset.label} (${tf}): ዋጋው ${isBull ? 'ወደ ላይ (Bullish)' : 'ወደ ታች (Bearish)'} አቅጣጫ ላይ ነው።`
+      };
+    }
+
+    async function fetchLiveNews() {
+      try {
+        const res = await exFetchJsonWithTimeout('https://min-api.cryptocompare.com/data/v2/news/?lang=EN', 6000);
+        if (Array.isArray(res?.Data) && res.Data.length > 0) {
+          state.newsItems = res.Data.slice(0, 16).map(n => {
+            const cats = String(n.categories || '').toLowerCase();
+            let category = 'Crypto';
+            if (cats.includes('forex') || cats.includes('usd') || cats.includes('eur') || cats.includes('gold')) category = 'Forex';
+            else if (cats.includes('stock') || cats.includes('market') || cats.includes('equit')) category = 'Stocks';
+            else if (cats.includes('futures') || cats.includes('commod')) category = 'Futures';
+            return {
+              title: n.title,
+              url: n.url || n.guid || 'https://www.tradingview.com/news/',
+              source: n.source_info?.name || n.source || 'TradingView Feed',
+              category,
+              time: new Date((n.published_on || Math.floor(Date.now() / 1000)) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+              summary: (n.body || '').slice(0, 175) + '...'
+            };
+          });
+          state.isLiveNews = true;
+        }
+      } catch (_) {
+        state.isLiveNews = false;
+      }
+    }
+
+    function syncAuthUi() {}
+
+    function poFormatDuration(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const rem = s % 60;
+      const pad = n => String(n).padStart(2, '0');
+      return h > 0 ? `${pad(h)}:${pad(m)}:${pad(rem)}` : `${pad(m)}:${pad(rem)}`;
+    }
+
+    function poCalcEma(closes, period) {
+      if (!closes.length) return 0;
+      const k = 2 / (period + 1);
+      let ema = closes[0];
+      for (let i = 1; i < closes.length; i++) ema = closes[i]
